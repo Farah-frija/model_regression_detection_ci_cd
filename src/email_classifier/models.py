@@ -14,6 +14,9 @@ class PromptConfig(BaseModel):
     system_prompt: str
     model: str = "gemini-3.5-flash-lite"
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    # Where it was loaded from, for the run manifest. Never part of config_id.
+    source_file: str | None = None
+    source_sha256: str | None = None
 
 
 class EmailClassification(BaseModel):
@@ -43,4 +46,17 @@ class ClassifierError(Exception):
     """Raised when the API call fails or returns no usable output.
 
     Kept separate from wrong answers so an outage never shows up as a regression.
+    ``kind`` says whose fault it is, so scoring can tell them apart:
+
+    * ``blocked``, ``no_output``, ``schema``: the prompt produced no usable
+      answer. Scoring counts these as wrong.
+    * ``api``: the API call failed (outage, rate limit, bad key, quota).
+    * ``config``: the local setup is wrong, such as a missing API key.
+    * ``unknown``: not classified. Scoring treats it like an outage.
     """
+
+    PROMPT_KINDS = frozenset({"blocked", "no_output", "schema"})
+
+    def __init__(self, message: str, kind: str = "unknown") -> None:
+        super().__init__(message)
+        self.kind = kind

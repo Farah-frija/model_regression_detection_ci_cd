@@ -156,6 +156,27 @@ def build_label_embeddings(client: genai.Client) -> dict[Category, list[float]]:
     return dict(zip(LABELS, vectors))
 
 
+def normalize_scores(scores: Sequence[float]) -> list[float]:
+    """Min-max rescale raw difficulty scores to span the full [0, 1] range.
+
+    Raw scores cluster in a narrow band (roughly 0.3 to 0.55) because cosine
+    margins between category descriptions are tiny. Rescaling maps the easiest
+    case in the dataset to 0 and the hardest to 1, so thresholds such as
+    "hard > 0.7" become meaningful.
+
+    The result is relative to the dataset: adding or removing cases changes
+    every normalized score. Keep the raw score alongside it for that reason.
+    If every score is equal there is no spread to rescale, so all return 0.
+    """
+    if not scores:
+        return []
+    low, high = min(scores), max(scores)
+    spread = high - low
+    if spread == 0.0:
+        return [0.0 for _ in scores]
+    return [round((score - low) / spread, SCORE_DECIMALS) for score in scores]
+
+
 def compute_difficulty(
     email_embedding: Sequence[float],
     true_label: Category,

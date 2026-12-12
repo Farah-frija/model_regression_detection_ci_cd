@@ -9,9 +9,10 @@
         "category": "general",
         "one_line_summary": "Customer asks general questions about software development and server administration for the IT Consulting Service."
       },
-      "expected_difficulty": 0.4814,
+      "expected_difficulty": 0.7492,
+      "raw_difficulty": 0.4814,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'technical' disagrees with true label 'general'. Cosine scores between embeddings: s_top=0.6632 (email vs inferred label), s_lab=0.7013 (inferred label vs true label). difficulty_score=0.4814, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'technical' disagrees with true label 'general'. Cosine scores between embeddings: s_top=0.6632 (email vs inferred label), s_lab=0.7013 (inferred label vs true label). raw_difficulty=0.4814, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -21,9 +22,10 @@
         "category": "billing",
         "one_line_summary": "Customer reports an incorrect charge for an unauthorized Google Workspace Business Standard subscription and requests a refund or account adjustment."
       },
-      "expected_difficulty": 0.5365,
+      "expected_difficulty": 0.9743,
+      "raw_difficulty": 0.5365,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.5886 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). difficulty_score=0.5365, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.5886 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). raw_difficulty=0.5365, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -33,7 +35,8 @@
         "category": "technical",
         "one_line_summary": "Customer requests help debugging recurring extension issues in Visual Studio Code 1.70 that are hurting productivity."
       },
-      "expected_difficulty": 0.3443,
+      "expected_difficulty": 0.1891,
+      "raw_difficulty": 0.3443,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -45,7 +48,8 @@
         "category": "general",
         "one_line_summary": "Customer cannot establish a stable wireless connection to a Canon PIXMA MG3620 printer, disrupting mobile printing."
       },
-      "expected_difficulty": 0.3496,
+      "expected_difficulty": 0.2108,
+      "raw_difficulty": 0.3496,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -57,7 +61,8 @@
         "category": "account",
         "one_line_summary": "Project manager requests changes to Jira 8.20 user permissions after expanding the team with new members."
       },
-      "expected_difficulty": 0.3538,
+      "expected_difficulty": 0.2279,
+      "raw_difficulty": 0.3538,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -69,7 +74,8 @@
         "category": "billing",
         "one_line_summary": "Organization disputes unexpected AWS charges for services it did not use and requests an investigation."
       },
-      "expected_difficulty": 0.3426,
+      "expected_difficulty": 0.1822,
+      "raw_difficulty": 0.3426,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -81,7 +87,8 @@
         "category": "account",
         "one_line_summary": "Customer lost their Microsoft Office 365 password and requests a credential reset."
       },
-      "expected_difficulty": 0.3395,
+      "expected_difficulty": 0.1695,
+      "raw_difficulty": 0.3395,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -93,7 +100,8 @@
         "category": "general",
         "one_line_summary": "Customer asks about software development practices and server management for the IT Consulting Service."
       },
-      "expected_difficulty": 0.3421,
+      "expected_difficulty": 0.1801,
+      "raw_difficulty": 0.3421,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -105,7 +113,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports urgent AWS deployment errors causing significant application downtime and needs immediate resolution."
       },
-      "expected_difficulty": 0.3319,
+      "expected_difficulty": 0.1385,
+      "raw_difficulty": 0.3319,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -117,7 +126,8 @@
         "category": "technical",
         "one_line_summary": "Customer urgently needs support for connectivity issues with a Cisco ISR4331 router disrupting enterprise network performance."
       },
-      "expected_difficulty": 0.3539,
+      "expected_difficulty": 0.2283,
+      "raw_difficulty": 0.3539,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -129,7 +139,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports severe data loss in MySQL 8.0.30 and urgently needs support to recover the affected data."
       },
-      "expected_difficulty": 0.3533,
+      "expected_difficulty": 0.2259,
+      "raw_difficulty": 0.3533,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -141,7 +152,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports intermittent connection drops with a Cisco ISR4331 router disrupting office LAN reliability and productivity."
       },
-      "expected_difficulty": 0.3429,
+      "expected_difficulty": 0.1834,
+      "raw_difficulty": 0.3429,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -153,9 +165,10 @@
         "category": "account",
         "one_line_summary": "Customer reports inconsistent permission grants and revocations in Jira 8.20 that are disrupting access control and workflow."
       },
-      "expected_difficulty": 0.5368,
+      "expected_difficulty": 0.9755,
+      "raw_difficulty": 0.5368,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.5870 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). difficulty_score=0.5368, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.5870 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). raw_difficulty=0.5368, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -165,9 +178,10 @@
         "category": "general",
         "one_line_summary": "Customer reports a flaw in their recently purchased iPad Pro 2021 and asks for help resolving it."
       },
-      "expected_difficulty": 0.4939,
+      "expected_difficulty": 0.8002,
+      "raw_difficulty": 0.4939,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'technical' disagrees with true label 'general'. Cosine scores between embeddings: s_top=0.6116 (email vs inferred label), s_lab=0.7013 (inferred label vs true label). difficulty_score=0.4939, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'technical' disagrees with true label 'general'. Cosine scores between embeddings: s_top=0.6116 (email vs inferred label), s_lab=0.7013 (inferred label vs true label). raw_difficulty=0.4939, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -177,9 +191,10 @@
         "category": "account",
         "one_line_summary": "Users cannot log in to Jira Software 8.20 due to a persistent server error on the login screen."
       },
-      "expected_difficulty": 0.5286,
+      "expected_difficulty": 0.942,
+      "raw_difficulty": 0.5286,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.6069 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). difficulty_score=0.5286, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.6069 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). raw_difficulty=0.5286, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -189,9 +204,10 @@
         "category": "billing",
         "one_line_summary": "Customer was charged more than agreed for an Adobe Photoshop 2024 subscription and requests a review and adjustment."
       },
-      "expected_difficulty": 0.5349,
+      "expected_difficulty": 0.9677,
+      "raw_difficulty": 0.5349,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.5842 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). difficulty_score=0.5349, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.5842 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). raw_difficulty=0.5349, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -201,7 +217,8 @@
         "category": "account",
         "one_line_summary": "Customer's Jira 8.20 account cannot access the project management dashboard, possibly due to account privileges."
       },
-      "expected_difficulty": 0.3545,
+      "expected_difficulty": 0.2308,
+      "raw_difficulty": 0.3545,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -213,7 +230,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports recurring connection losses and unstable internet from a Cisco ISR4331 router, impacting daily operations."
       },
-      "expected_difficulty": 0.3413,
+      "expected_difficulty": 0.1769,
+      "raw_difficulty": 0.3413,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -225,7 +243,8 @@
         "category": "billing",
         "one_line_summary": "Customer asks for a detailed breakdown of an unexpected AWS charge on their October 10, 2023 billing statement."
       },
-      "expected_difficulty": 0.3389,
+      "expected_difficulty": 0.1671,
+      "raw_difficulty": 0.3389,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -237,7 +256,8 @@
         "category": "general",
         "one_line_summary": "Customer inquires about IT Consulting Service offerings, pricing, and how they can benefit their business."
       },
-      "expected_difficulty": 0.3496,
+      "expected_difficulty": 0.2108,
+      "raw_difficulty": 0.3496,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -249,7 +269,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports a major bug in the Jira 8.20 ticketing system causing significant workflow disruptions."
       },
-      "expected_difficulty": 0.3389,
+      "expected_difficulty": 0.1671,
+      "raw_difficulty": 0.3389,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -261,9 +282,10 @@
         "category": "account",
         "one_line_summary": "Customer cannot log in to Microsoft Office 365 despite correct credentials and urgently needs access restored."
       },
-      "expected_difficulty": 0.5428,
+      "expected_difficulty": 1.0,
+      "raw_difficulty": 0.5428,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.5871 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). difficulty_score=0.5428, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.5871 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). raw_difficulty=0.5428, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -273,7 +295,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports Slack connectivity issues preventing channel access and message sending, disrupting team communication."
       },
-      "expected_difficulty": 0.336,
+      "expected_difficulty": 0.1552,
+      "raw_difficulty": 0.336,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -285,9 +308,10 @@
         "category": "general",
         "one_line_summary": "Customer reports an AWS misconfiguration that caused a service outage affecting their website for several hours."
       },
-      "expected_difficulty": 0.4826,
+      "expected_difficulty": 0.7541,
+      "raw_difficulty": 0.4826,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'technical' disagrees with true label 'general'. Cosine scores between embeddings: s_top=0.6400 (email vs inferred label), s_lab=0.7013 (inferred label vs true label). difficulty_score=0.4826, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'technical' disagrees with true label 'general'. Cosine scores between embeddings: s_top=0.6400 (email vs inferred label), s_lab=0.7013 (inferred label vs true label). raw_difficulty=0.4826, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -297,7 +321,8 @@
         "category": "general",
         "one_line_summary": "Customer requests modified IT support packages with updated software deployments and enhanced server capabilities, plus pricing."
       },
-      "expected_difficulty": 0.333,
+      "expected_difficulty": 0.143,
+      "raw_difficulty": 0.333,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -309,9 +334,10 @@
         "category": "technical",
         "one_line_summary": "Customer requests step-by-step instructions to reconfigure a Canon PIXMA MG3620 printer for wireless printing."
       },
-      "expected_difficulty": 0.4965,
+      "expected_difficulty": 0.8109,
+      "raw_difficulty": 0.4965,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'general' disagrees with true label 'technical'. Cosine scores between embeddings: s_top=0.5898 (email vs inferred label), s_lab=0.7013 (inferred label vs true label). difficulty_score=0.4965, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'general' disagrees with true label 'technical'. Cosine scores between embeddings: s_top=0.5898 (email vs inferred label), s_lab=0.7013 (inferred label vs true label). raw_difficulty=0.4965, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -321,7 +347,8 @@
         "category": "account",
         "one_line_summary": "Client is unable to log in to Jira Software 8.20."
       },
-      "expected_difficulty": 0.3605,
+      "expected_difficulty": 0.2553,
+      "raw_difficulty": 0.3605,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -333,7 +360,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports Slack channels are inaccessible and messages cannot be sent, affecting team communication."
       },
-      "expected_difficulty": 0.337,
+      "expected_difficulty": 0.1593,
+      "raw_difficulty": 0.337,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -345,9 +373,10 @@
         "category": "billing",
         "one_line_summary": "Customer requests guidance on updating outdated billing information for Google Workspace Business Standard."
       },
-      "expected_difficulty": 0.5384,
+      "expected_difficulty": 0.982,
+      "raw_difficulty": 0.5384,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.5743 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). difficulty_score=0.5384, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.5743 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). raw_difficulty=0.5384, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -357,9 +386,10 @@
         "category": "billing",
         "one_line_summary": "Customer reports unexpected AWS charges and requests an investigation and explanation of the discrepancies."
       },
-      "expected_difficulty": 0.5313,
+      "expected_difficulty": 0.953,
+      "raw_difficulty": 0.5313,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.6058 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). difficulty_score=0.5313, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.6058 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). raw_difficulty=0.5313, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -369,7 +399,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports the Jira 8.20 ticket system is inaccessible, severely disrupting project management."
       },
-      "expected_difficulty": 0.3395,
+      "expected_difficulty": 0.1695,
+      "raw_difficulty": 0.3395,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -381,7 +412,8 @@
         "category": "billing",
         "one_line_summary": "Customer requests details on payment options, installment plans, promotions, and discounts for an Adobe Photoshop 2024 license."
       },
-      "expected_difficulty": 0.332,
+      "expected_difficulty": 0.1389,
+      "raw_difficulty": 0.332,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -393,7 +425,8 @@
         "category": "general",
         "one_line_summary": "Customer requests information about IT Consulting Services covering software development, server administration, pricing, and engagement."
       },
-      "expected_difficulty": 0.3384,
+      "expected_difficulty": 0.165,
+      "raw_difficulty": 0.3384,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -405,7 +438,8 @@
         "category": "general",
         "one_line_summary": "Customer asks about an AWS billing discrepancy and requests a cost optimization analysis of recent invoices."
       },
-      "expected_difficulty": 0.344,
+      "expected_difficulty": 0.1879,
+      "raw_difficulty": 0.344,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -417,7 +451,8 @@
         "category": "account",
         "one_line_summary": "Consultant cannot log into the HR system due to repeated errors, blocking a review of software development requirements."
       },
-      "expected_difficulty": 0.3422,
+      "expected_difficulty": 0.1806,
+      "raw_difficulty": 0.3422,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -429,7 +464,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports intermittent AWS connectivity issues affecting cloud infrastructure performance over the past week."
       },
-      "expected_difficulty": 0.3433,
+      "expected_difficulty": 0.185,
+      "raw_difficulty": 0.3433,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -441,7 +477,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports intermittent connectivity issues with a Cisco ISR4331 router affecting enterprise network performance."
       },
-      "expected_difficulty": 0.343,
+      "expected_difficulty": 0.1838,
+      "raw_difficulty": 0.343,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -453,7 +490,8 @@
         "category": "account",
         "one_line_summary": "Customer has server access and permission problems affecting login and requests help restoring full access."
       },
-      "expected_difficulty": 0.326,
+      "expected_difficulty": 0.1144,
+      "raw_difficulty": 0.326,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -465,7 +503,8 @@
         "category": "billing",
         "one_line_summary": "Customer was overcharged on their monthly Microsoft Office 365 subscription and requests a reimbursement."
       },
-      "expected_difficulty": 0.3547,
+      "expected_difficulty": 0.2316,
+      "raw_difficulty": 0.3547,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -477,7 +516,8 @@
         "category": "general",
         "one_line_summary": "Small business seeks expert advice on optimizing server performance and managing IT resources via the IT Consulting Service."
       },
-      "expected_difficulty": 0.3468,
+      "expected_difficulty": 0.1993,
+      "raw_difficulty": 0.3468,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -489,7 +529,8 @@
         "category": "general",
         "one_line_summary": "Customer requests AWS server configuration changes to improve application scalability, response times, and reliability."
       },
-      "expected_difficulty": 0.3443,
+      "expected_difficulty": 0.1891,
+      "raw_difficulty": 0.3443,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -501,7 +542,8 @@
         "category": "billing",
         "one_line_summary": "Customer requests a detailed review and breakdown of unexpected AWS charges on their invoice."
       },
-      "expected_difficulty": 0.3481,
+      "expected_difficulty": 0.2047,
+      "raw_difficulty": 0.3481,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -513,7 +555,8 @@
         "category": "general",
         "one_line_summary": "Customer seeks IT consulting guidance on architecture, performance optimization, and server setup for a software project."
       },
-      "expected_difficulty": 0.3538,
+      "expected_difficulty": 0.2279,
+      "raw_difficulty": 0.3538,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -525,9 +568,10 @@
         "category": "billing",
         "one_line_summary": "Customer was charged an unexpected Office 365 renewal despite a confirmed cancellation and requests resolution."
       },
-      "expected_difficulty": 0.5409,
+      "expected_difficulty": 0.9922,
+      "raw_difficulty": 0.5409,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.5640 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). difficulty_score=0.5409, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.5640 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). raw_difficulty=0.5409, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -537,9 +581,10 @@
         "category": "account",
         "one_line_summary": "Team members experience login time-outs and unresponsiveness in Jira Software 8.20, disrupting workflow."
       },
-      "expected_difficulty": 0.5302,
+      "expected_difficulty": 0.9485,
+      "raw_difficulty": 0.5302,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.6065 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). difficulty_score=0.5302, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.6065 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). raw_difficulty=0.5302, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -549,7 +594,8 @@
         "category": "account",
         "one_line_summary": "Customer is repeatedly prompted for their password when accessing Outlook on Microsoft Office 365 despite correct credentials."
       },
-      "expected_difficulty": 0.3527,
+      "expected_difficulty": 0.2234,
+      "raw_difficulty": 0.3527,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -561,7 +607,8 @@
         "category": "billing",
         "one_line_summary": "Customer reports AWS charges that do not match actual usage and requests a usage and charge breakdown."
       },
-      "expected_difficulty": 0.3437,
+      "expected_difficulty": 0.1867,
+      "raw_difficulty": 0.3437,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -573,9 +620,10 @@
         "category": "billing",
         "one_line_summary": "Customer reports an unauthorized unexpected charge for Google Workspace Business Standard and requests a detailed review."
       },
-      "expected_difficulty": 0.5296,
+      "expected_difficulty": 0.9461,
+      "raw_difficulty": 0.5296,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.6098 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). difficulty_score=0.5296, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'general' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.6098 (email vs inferred label), s_lab=0.6312 (inferred label vs true label). raw_difficulty=0.5296, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -585,9 +633,10 @@
         "category": "account",
         "one_line_summary": "Staff experience Outlook login failures through the organization's email portal, severely impacting internal communications."
       },
-      "expected_difficulty": 0.5365,
+      "expected_difficulty": 0.9743,
+      "raw_difficulty": 0.5365,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.5823 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). difficulty_score=0.5365, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'technical' disagrees with true label 'account'. Cosine scores between embeddings: s_top=0.5823 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). raw_difficulty=0.5365, embedding_model=gemini-embedding-001.",
       "is_edge_case": true
     },
     {
@@ -597,7 +646,8 @@
         "category": "billing",
         "one_line_summary": "Customer asks for clarification of an unexpected 'Jira Software 8.20 license' charge on their invoice."
       },
-      "expected_difficulty": 0.3197,
+      "expected_difficulty": 0.0886,
+      "raw_difficulty": 0.3197,
       "edge_case_type": null,
       "notes": "",
       "is_edge_case": false
@@ -609,9 +659,10 @@
         "category": "technical",
         "one_line_summary": "Customer reports a duplicate charge after a checkout crash and asks for the crash fix and refund."
       },
-      "expected_difficulty": 0.5092,
+      "expected_difficulty": 0.8627,
+      "raw_difficulty": 0.5092,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'billing' disagrees with true label 'technical'. Cosine scores between embeddings: s_top=0.6063 (email vs inferred label), s_lab=0.6582 (inferred label vs true label). difficulty_score=0.5092, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'billing' disagrees with true label 'technical'. Cosine scores between embeddings: s_top=0.6063 (email vs inferred label), s_lab=0.6582 (inferred label vs true label). raw_difficulty=0.5092, embedding_model=gemini-embedding-001.",
       "is_edge_case": true,
       "label_weights": {
         "billing": 0.3,
@@ -625,7 +676,8 @@
         "category": "account",
         "one_line_summary": "Customer cannot log in to update their card before tomorrow's subscription renewal."
       },
-      "expected_difficulty": 0.3254,
+      "expected_difficulty": 0.1119,
+      "raw_difficulty": 0.3254,
       "edge_case_type": "ambiguous_merged_labels",
       "notes": "Ambiguous merged-label case: account (0.5) + billing (0.5). Type: login blocker vs renewal/payment task. Primary label: account; tie broken because login blocks the billing action.",
       "is_edge_case": false,
@@ -641,9 +693,10 @@
         "category": "technical",
         "one_line_summary": "Customer reports SSO redirects and an unexpected role downgrade to viewer in the admin console."
       },
-      "expected_difficulty": 0.5282,
+      "expected_difficulty": 0.9404,
+      "raw_difficulty": 0.5282,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'account' disagrees with true label 'technical'. Cosine scores between embeddings: s_top=0.6110 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). difficulty_score=0.5282, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'account' disagrees with true label 'technical'. Cosine scores between embeddings: s_top=0.6110 (email vs inferred label), s_lab=0.6203 (inferred label vs true label). raw_difficulty=0.5282, embedding_model=gemini-embedding-001.",
       "is_edge_case": true,
       "label_weights": {
         "technical": 0.6,
@@ -657,7 +710,8 @@
         "category": "billing",
         "one_line_summary": "Customer asks about plan differences and a $0 trial invoice with tax before renewal."
       },
-      "expected_difficulty": 0.298,
+      "expected_difficulty": 0.0,
+      "raw_difficulty": 0.298,
       "edge_case_type": "ambiguous_merged_labels",
       "notes": "Ambiguous merged-label case: general (0.4) + billing (0.6). Type: pre-sales information vs invoice/billing question. Primary label: billing.",
       "is_edge_case": false,
@@ -673,7 +727,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports CSV exports shifting dates forward by one day and asks whether it is a known bug."
       },
-      "expected_difficulty": 0.3475,
+      "expected_difficulty": 0.2022,
+      "raw_difficulty": 0.3475,
       "edge_case_type": "ambiguous_merged_labels",
       "notes": "Ambiguous merged-label case: technical (0.7) + general (0.3). Type: data-export defect vs general product inquiry. Primary label: technical.",
       "is_edge_case": false,
@@ -689,7 +744,8 @@
         "category": "account",
         "one_line_summary": "Customer says an API key rotation caused webhook 401 failures and asks who changed access and how to restore it."
       },
-      "expected_difficulty": 0.3564,
+      "expected_difficulty": 0.2386,
+      "raw_difficulty": 0.3564,
       "edge_case_type": "ambiguous_merged_labels",
       "notes": "Ambiguous merged-label case: account (0.6) + technical (0.4). Type: credential ownership/access vs integration failure. Primary label: account.",
       "is_edge_case": false,
@@ -705,7 +761,8 @@
         "category": "billing",
         "one_line_summary": "Customer's business plan upgrade failed due to an expired card and asks to update payment details and retry the charge."
       },
-      "expected_difficulty": 0.3619,
+      "expected_difficulty": 0.261,
+      "raw_difficulty": 0.3619,
       "edge_case_type": "ambiguous_merged_labels",
       "notes": "Ambiguous merged-label case: billing (0.7) + account (0.3). Type: payment/renewal action vs stored account details. Primary label: billing.",
       "is_edge_case": false,
@@ -721,7 +778,8 @@
         "category": "account",
         "one_line_summary": "Customer asks to change their profile email address and also asks about weekend support hours."
       },
-      "expected_difficulty": 0.3248,
+      "expected_difficulty": 0.1095,
+      "raw_difficulty": 0.3248,
       "edge_case_type": "ambiguous_merged_labels",
       "notes": "Ambiguous merged-label case: general (0.3) + account (0.7). Type: general support-hours question vs profile update. Primary label: account.",
       "is_edge_case": false,
@@ -737,9 +795,10 @@
         "category": "billing",
         "one_line_summary": "Customer reports an old-plan invoice, missing admin permissions, and a 500 error after switching to the business tier."
       },
-      "expected_difficulty": 0.5124,
+      "expected_difficulty": 0.8758,
+      "raw_difficulty": 0.5124,
       "edge_case_type": "label_disagreement",
-      "notes": "Edge case: inferred label 'technical' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.6166 (email vs inferred label), s_lab=0.6582 (inferred label vs true label). difficulty_score=0.5124, embedding_model=gemini-embedding-001.",
+      "notes": "Edge case: inferred label 'technical' disagrees with true label 'billing'. Cosine scores between embeddings: s_top=0.6166 (email vs inferred label), s_lab=0.6582 (inferred label vs true label). raw_difficulty=0.5124, embedding_model=gemini-embedding-001.",
       "is_edge_case": true,
       "label_weights": {
         "billing": 0.5,
@@ -754,7 +813,8 @@
         "category": "technical",
         "one_line_summary": "Customer reports mobile app crashes on the receipt page and needs a PDF plus confirmation of whether others are affected."
       },
-      "expected_difficulty": 0.3451,
+      "expected_difficulty": 0.1924,
+      "raw_difficulty": 0.3451,
       "edge_case_type": "ambiguous_merged_labels",
       "notes": "Ambiguous merged-label case: technical (0.5) + billing (0.3) + general (0.2). Type: app crash vs receipt/billing document vs general product-status question. Primary label: technical.",
       "is_edge_case": false,

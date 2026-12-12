@@ -4,64 +4,42 @@ CI-style regression detection for LLM-powered features. The goal is to catch
 when a change to a model or prompt makes an LLM feature worse, before it ships.
 
 The first feature under test is an **email classifier** for customer support.
-It uses the **Gemini API** (`google-genai`).
+It uses the **Gemini API** (`google-genai`) with `gemini-3.5-flash-lite`.
 
 ## Current status
-
-Phase 1 and Phase 2 are implemented on this branch. Eval dataset and difficulty
-scoring groundwork for later phases is also included.
 
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 1 | Classify one email with Gemini and return a typed result | Done |
 | 2 | Load prompts from versioned YAML files | Done |
-| 3 | Eval engine: run a labelled email set through a prompt and report accuracy, latency and tokens | Planned |
-| 4 | Regression gate: compare two prompt or model versions and fail CI on a drop | Planned |
-
-## What the classifier does
-
-Given an email, `classify_email` sends it to Gemini with a system prompt and
-returns a `ClassificationResult`:
-
-- `category`: one of `billing`, `technical`, `account`, `general`
-- `summary`: a one-sentence summary of the email
-- `prompt_version`, `model`: which prompt and model produced the result
-- `latency_ms`, `prompt_tokens`, `completion_tokens`: measurements for the eval engine
-
-The reply is requested as JSON that matches the `EmailClassification` schema,
-and the response is validated with Pydantic.
-
-Errors are separated from wrong answers. Any failure raises `ClassifierError`,
-so an outage or a blocked prompt is never counted as a wrong classification:
-
-- the API call fails (wrapped from `google.genai.errors.APIError`)
-- the prompt is blocked by Gemini's safety filters
-- the model returns no candidates or no text
-- the model's output does not match the schema
+| 3 | Evaluation engine: run the golden dataset, score it, compare runs | Runner and scorer done; comparison and thresholds next |
+| 4 | Alerting and reporting: HTML diff report, Slack alert, slow-drift check | Planned |
+| 5 | CI/CD: GitHub Action on PRs touching `prompts/`, Docker image | Planned |
+| 6 | Portfolio polish: walkthrough and write-up | Planned |
 
 ## Project layout
 
 ```
 pyproject.toml                     dependencies and pytest config
 .env.example                       template for the .env file with the API key
-.gitignore                         keeps .env, .venv and caches out of git
 prompts/                           versioned prompt YAML files (0.1.0-0.6.0)
 data/eval/
     dataset_v0.1.0.json            golden eval dataset baseline (50 cases)
-    dataset_v0.1.1.json            expanded dataset with difficulty/edge-case fields (60 cases)
+    dataset_v0.1.1.json            60 cases with difficulty and edge-case fields
 scripts/
-    backfill_difficulty.py         computes embedding-based difficulty and edge-case flags
+    backfill_difficulty.py         computes embedding-based difficulty scores
 src/email_classifier/
     models.py                      PromptConfig, EmailClassification,
                                    ClassificationResult, ClassifierError
-    classifier.py                  DEFAULT_PROMPT and classify_email()
-    prompt_loader.py               load_prompt(), YAML prompt parsing/validation
-    difficulty.py                  embedding-based difficulty scoring helpers
-    __main__.py                    command-line entry point
-    __init__.py                    public exports
-tests/
-    test_classifier.py             unit tests with a fake Gemini client
-    test_main.py                   tests for the command-line entry point
+    classifier.py                  classify_email(): one email, one API call
+    prompt_loader.py               load_prompt(): YAML prompt parsing/validation
+    dataset.py                     load_dataset(): golden dataset validation
+    difficulty.py                  embedding-based difficulty scoring
+    runner.py                      Phase 3: runs the dataset, saves raw outputs
+    scorer.py                      Phase 3: per-case status and run metrics
+    __main__.py                    single-email command line
+tests/                             offline tests, no API key needed
+runs/                              eval outputs (git-ignored, created on first run)
 ```
 
 ## Setup
@@ -72,96 +50,38 @@ Requires Python 3.11 or newer.
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
+copy .env.example .env             # then set GEMINI_API_KEY in .env
 ```
 
-### Gemini API key
+Get a key from [Google AI Studio](https://aistudio.google.com/apikey). The
+classifier reads `GEMINI_API_KEY`, then `GOOGLE_API_KEY`; a variable already
+set in your shell wins over `.env`. Never commit `.env`.
 
-The key is read from a `.env` file in the project root. The file is listed in
-`.gitignore`, so it is never committed.
+## Phase 1: the classifier
 
-1. Get a key from [Google AI Studio](https://aistudio.google.com/apikey).
-2. Copy the template and fill in the key:
-
-   ```powershell
-   copy .env.example .env
-   ```
-
-   ```
-   # .env
-   GEMINI_API_KEY=your-real-key
-   ```
-
-The classifier looks for `GEMINI_API_KEY`, then `GOOGLE_API_KEY`. A variable
-already set in your shell takes priority over `.env`. If neither is set, it
-raises `ClassifierError` with a message that points to `.env.example`.
-
-Never commit `.env` or paste the key into code. `.env.example` is the only
-env file that belongs in git.
-
-## Usage
-
-### Command line
-
-The entry point is `email_classifier` run as a module. Pass the email as
-arguments, or pipe it on stdin:
+`classify_email` sends one email to Gemini with a system prompt and returns a
+`ClassificationResult`: `category` (`billing`, `technical`, `account`,
+`general`), a one-sentence `summary`, the `prompt_version` and `model`, and
+`latency_ms`, `prompt_tokens`, `completion_tokens`. The reply is requested as
+JSON matching `EmailClassification` and validated with Pydantic.
 
 ```powershell
 .venv\Scripts\python.exe -m email_classifier "I was charged twice this month."
-
-"I forgot my password." | .venv\Scripts\python.exe -m email_classifier
 ```
 
-Example output:
+Any failure raises `ClassifierError`, never a wrong answer. Each error carries
+a `kind` saying whose fault it is, which Phase 3 relies on:
 
-```
-Category:    billing
-Summary:     The customer was charged twice this month.
-Model:       gemini-3.5-flash-lite (prompt 0.1.0)
-Latency:     1234 ms
-Tokens:      111 (79 in, 32 out)
-```
-
-The exit code is `0` on success and `1` on an error, such as a missing API key
-or a blocked prompt. Errors go to stderr.
-
-### Python
-
-```python
-import asyncio
-from email_classifier import classify_email
-
-result = asyncio.run(classify_email("I was charged twice this month."))
-print(result.category, result.summary, result.total_tokens)
-```
-
-By default, `classify_email` loads the prompt selected by
-`EMAIL_CLASSIFIER_PROMPT_VERSION` (default `0.1.0`) from `prompts/<version>.yaml`.
-You can also load a prompt explicitly:
-
-```python
-from email_classifier import classify_email, load_prompt
-
-prompt = load_prompt("prompts/0.2.0.yaml")
-result = await classify_email(email_text, prompt=prompt)
-```
-
-`PromptConfig` can still be constructed directly when you want an ad-hoc prompt:
-
-```python
-from email_classifier import PromptConfig, classify_email
-
-prompt = PromptConfig(
-    version="custom",
-    system_prompt="...",
-    model="gemini-2.5-pro",
-    temperature=0.0,
-)
-result = await classify_email(email_text, prompt=prompt)
-```
+| kind | Cause | Whose fault |
+|------|-------|-------------|
+| `blocked`, `no_output`, `schema` | Safety block, empty reply, output not matching the schema | The prompt |
+| `api` | The API call failed: outage, rate limit, bad key, quota | Not the prompt |
+| `config` | Local setup, such as a missing API key | Not the prompt |
 
 ## Phase 2: versioned prompts
 
-Prompts live in `prompts/<version>.yaml` and are loaded through `load_prompt()`.
+Prompts live in `prompts/<version>.yaml`. One file holds everything that gets
+deployed together: prompt, few-shot examples, model and temperature.
 
 ```yaml
 version: "0.1.0"
@@ -177,34 +97,210 @@ examples:
       summary: The customer was charged twice this month.
 ```
 
-Behavior:
-
-- `EMAIL_CLASSIFIER_PROMPT_VERSION` selects `prompts/<version>.yaml`; default is `0.1.0`.
-- Passing a path to `load_prompt(path)` loads that file directly.
+- `load_prompt(path)` loads a file; `EMAIL_CLASSIFIER_PROMPT_VERSION` selects
+  `prompts/<version>.yaml` by version (default `0.1.0`).
 - `examples` are appended to the system prompt as few-shot examples.
-- The loaded file's `version` must match the requested env version when loading by version.
-- `DEFAULT_PROMPT` in `classifier.py` is loaded through `load_prompt()`.
+- The model stays in the prompt file on purpose: a model swap is then a change
+  under `prompts/`, so the CI trigger planned for Phase 5 evaluates it too.
 
-## Eval dataset and difficulty scoring
+## Golden dataset and difficulty
 
-The branch includes golden evaluation datasets under `data/eval/`:
+`data/eval/dataset_v0.1.1.json` holds 60 labelled support emails: billing 16,
+technical 17, account 15, general 12. Each case has the expected category and
+summary, plus:
 
-- `dataset_v0.1.0.json`: 50-case baseline.
-- `dataset_v0.1.1.json`: 60 cases with `expected_difficulty`, `is_edge_case`, `edge_case_type`, and `notes`.
-
-`scripts/backfill_difficulty.py` computes `expected_difficulty` using Gemini
-embeddings (`gemini-embedding-001`) without calling the classifier under test.
-It compares email embeddings to fixed category descriptions and marks cases as
-edge cases when the inferred label disagrees with the ground truth.
+- `raw_difficulty`: an embedding-based score. The email is embedded with
+  `gemini-embedding-001` and compared to fixed category descriptions. It never
+  calls the classifier under test, so it does not change when prompts change.
+- `expected_difficulty`: the raw score min-max normalized across the dataset,
+  0 the easiest case and 1 the hardest. It is relative: re-run the script after
+  adding or removing cases.
+- `is_edge_case`: true when the embedding's closest category is not the true
+  label (18 cases). Edge cases score 0.75-1.0, the others 0.0-0.26.
 
 ```powershell
 .venv\Scripts\python.exe scripts/backfill_difficulty.py --dry-run
 .venv\Scripts\python.exe scripts/backfill_difficulty.py
 ```
 
-By default it updates `data/eval/dataset_v0.1.1.json`; use `--dataset` to target
-another file. The script requires a Gemini API key and does not modify the file
-in `--dry-run` mode.
+## Phase 3: evaluation engine
+
+Phase 3 turns "does this prompt work?" into numbers that can be compared run
+to run. It is split into steps that each write a file, so any step can be
+re-run without paying for the ones before it.
+
+```
+prompt YAML + golden dataset
+        │
+        ▼
+   runner ──────────► raw run file          (API calls: one per case)
+        │
+        ▼
+   scorer ──────────► scores + scorecard    (local, free, instant)
+        │
+        ▼
+   comparison ──────► verdict vs baseline   (next step)
+```
+
+### Running an evaluation
+
+```powershell
+.venv\Scripts\python.exe -m email_classifier.runner --prompt prompts/0.3.0.yaml
+```
+
+A 60-case run takes about 6 minutes on the free tier and ends with a scorecard:
+
+```
+  prompt 0.3.0 · gemini-3.5-flash-lite · dataset v0.1.1
+  coverage   60/60 = 100.0%
+  accuracy   45/60 = 75.0%
+    billing    15/16 = 93.8%
+    ...
+    hard       10/18 = 55.6%
+    easy       35/42 = 83.3%
+  latency    p50 634.7 ms · p95 994.6 ms
+  tokens     mean in 293.33 · mean out 28.97 · total 19338
+```
+
+| Task | Command |
+|------|---------|
+| New run | `python -m email_classifier.runner --prompt prompts/<v>.yaml` |
+| Finish an interrupted or failed run | add `--resume <run_id>` (same `--prompt`) |
+| Re-score a saved run | `python -m email_classifier.scorer <run_id>` |
+| Paid key, go faster | `--concurrency 5 --rpm 60` |
+| Skip the 60s second pass | `--cooldown 0` |
+
+Running the same config twice is allowed and useful: each run gets its own
+`run_id`, and the difference between them is the noise level. Run them one
+after the other, not in parallel, as they share the per-minute quota.
+
+### The runner: collecting raw outputs
+
+`runner.py` sends every case through `classify_email` and records the raw
+result. It does no judging.
+
+**Free-tier limits.** At most 2 requests in flight and 12 per minute. A
+semaphore alone would not keep under a per-minute quota, so a sliding-window
+rate limiter sits behind it.
+
+**Recovering failed cases.** Two runs are only compared on cases that
+succeeded in both, so every recovered case makes comparisons fairer:
+
+1. Rate limits (429) and server errors (5xx) are retried 3 times (1s, 2s, 4s).
+2. Cases still failing on those get a second pass after a 60s cooldown, which
+   lets the per-minute quota reset.
+3. `--resume <run_id>` re-runs every failure that is not the prompt's fault:
+   use it after the daily quota resets or after fixing the API key.
+
+Prompt failures (`blocked`, `no_output`, `schema`) are never retried or
+resumed: they are the prompt's answer.
+
+**Rejected API key.** A 400 `API_KEY_INVALID`, 401 or 403 stops the run at the
+first error rather than failing all 60 cases. Cases not yet sent are marked
+`not_run`. If nothing succeeded, nothing is saved; otherwise the partial run is
+kept for `--resume`.
+
+**Saved as it goes.** Each case is appended to `<run_id>.partial.jsonl` and
+flushed to disk the moment it finishes. A crash or Ctrl+C loses at most the
+cases in flight, and Ctrl+C prints the resume command. `--resume` rebuilds the
+run from that file and only re-sends missing or failed cases. When the run
+ends, the final `<run_id>.json` replaces the partial file.
+
+### Identity: config_id and run_id
+
+- `config_id` is a hash of everything that can change the outputs: the system
+  prompt text (examples included), model, temperature, the response JSON
+  schema, the dataset's inputs and answers, and the version labels. It hashes
+  content, not just labels, so a prompt edited without a version bump gets a
+  new id. Difficulty scores and file paths are not hashed: they change nothing
+  the model sees.
+- `run_id` identifies one execution: config prefix, UTC time and a random
+  suffix. Gemini is not fully deterministic at temperature 0, so a repeat run
+  is a separate measurement and never overwrites an earlier one.
+
+### Where files go
+
+```
+runs/                                         git-ignored
+  index.jsonl                                 one line per run, in time order
+  0.3.0__gemini-3.5-flash-lite__v0.1.1__ded9dc33093d/
+    manifest.json                             what the config_id means
+    <run_id>.partial.jsonl                    while running
+    <run_id>.json                             finished run: raw outputs
+    <run_id>.scores.json                      scores, for reading only
+```
+
+- **manifest.json** is the only place config details live: the exact system
+  prompt sent, prompt and dataset file paths, the prompt file's hash, model,
+  temperature and every hash behind `config_id`. Run and scores files hold
+  only `config_id`. If a prompt file is later edited or deleted, the manifest
+  still shows what ran.
+- **index.jsonl** lists every run across configs with its `status`
+  (`incomplete` or `complete`), labels, git details and file path. It is what
+  `--resume` uses to find a run, and what the comparison, trend chart and
+  drift check will read.
+- **Git details** (`git_commit`, `git_branch`, `git_dirty`) are labels saved
+  at run time, never looked up in git later, so rewritten history cannot
+  change a verdict. The baseline will be the latest complete, clean run on
+  `main`. `git_dirty: true` means the commit alone does not reproduce the run.
+- A warning appears when two config folders share version labels but not
+  content: a prompt or dataset was edited without bumping its version.
+
+### The scorer: one status per case, separate metrics per run
+
+`scorer.py` reads a saved run. It makes no API calls.
+
+Each case gets a status first, then a binary category match:
+
+| Status | When | Counts in accuracy |
+|--------|------|--------------------|
+| `scored` | The model returned an answer | Yes: 1 if it equals the expected category |
+| `prompt_failure` | `blocked`, `no_output` or `schema` | Yes, as wrong |
+| `excluded` | Outage, rate limit, bad key, `not_run`, unknown | No |
+
+```
+coverage = (total - excluded) / total
+accuracy = correct / (total - excluded)
+```
+
+Run metrics are reported side by side, never blended into one score. A blend
+could hide a trade-off such as lower accuracy for faster replies.
+
+| Group | Metrics |
+|-------|---------|
+| Correctness | accuracy overall, per expected category, hard vs easy (split at difficulty 0.5), confusion matrix |
+| Speed | latency p50 and p95 over cases with an output. Percentiles, because one slow call moves a mean |
+| Cost | mean prompt tokens, mean completion tokens, total tokens |
+
+Summary quality is not scored yet. Summaries are saved in every run, so an
+LLM judge can be added later and applied to old runs without re-classifying.
+
+**Scores are always recomputed.** Scoring is free, so the comparison step will
+re-score both raw runs with the current rules instead of trusting saved
+scores. `<run_id>.scores.json` exists for people and reports to read.
+
+### Results so far
+
+First complete run of prompt 0.3.0 (2026-12-12): 45/60 = 75.0%, coverage 100%.
+10 of the 15 errors were predicted as `technical`, pulling in account and
+general emails; `general` is the weakest category at 5/12. Hard cases score
+55.6% against 83.3% for easy ones. The run was made with uncommitted changes
+(`git_dirty: true`), so it cannot serve as a baseline.
+
+### Next in Phase 3
+
+- **Comparison**: diff a run against the baseline on the cases both runs
+  answered. Report accuracy deltas overall and per category, cases that
+  flipped pass to fail (regressions) and fail to pass (improvements).
+- **Thresholds**, configurable in `config/thresholds.yaml` with environment
+  overrides. Agreed: warn above a 3-point accuracy drop, critical above 8,
+  inconclusive below 95% shared coverage. Proposed, not yet confirmed:
+  - Per-category checks need at least 2 net regressed cases to warn and 3 to
+    be critical. A single case is worth up to 8.3 points in a 12-case category.
+  - Latency p95 warns above +25% and never blocks. The free tier is noisy.
+  - Mean tokens warn above +15%.
+- **Noise measurement**: run the same config twice and count flipped cases,
+  to check the 3-point threshold sits above the noise.
 
 ## Testing
 
@@ -212,16 +308,10 @@ in `--dry-run` mode.
 .venv\Scripts\python.exe -m pytest
 ```
 
-The tests use a fake client that returns real `google.genai` response objects,
-so they run offline and do not need an API key. They cover:
-
-- the category, summary and token counts are read from the response
-- the prompt config (model, system prompt, temperature, schema) reaches the API
-- blocked prompts, empty responses, schema mismatches and API errors raise `ClassifierError`
-- the category and temperature limits are enforced
-- the command-line entry point prints the result, reads from stdin, and returns exit code 1 on errors
-- a missing API key raises `ClassifierError`, and `GEMINI_API_KEY` is read from the environment
-
-Nothing in the test suite calls the live Gemini API yet.
-
-
+All tests run offline with fake clients; none call the live Gemini API. They
+cover the classifier and its error kinds, prompt and dataset loading, the
+runner (ordering, concurrency limit, rate limiter timing, retries, second
+pass, rejected-key stop, resume, crash recovery from the partial file,
+manifest contents, config_id stability) and the scorer (statuses, the worked
+coverage and accuracy example, per-category and hard/easy splits, confusion
+matrix, percentiles, tokens).

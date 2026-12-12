@@ -159,3 +159,25 @@ def test_category_must_be_one_of_the_four_allowed_values():
 def test_prompt_config_rejects_out_of_range_temperature():
     with pytest.raises(ValueError):
         PromptConfig(version="1", system_prompt="x", temperature=3.0)
+
+
+@pytest.mark.parametrize(
+    "response, kind",
+    [
+        (_response(block_reason=types.BlockedReason.SAFETY, candidates=False), "blocked"),
+        (_response(candidates=False), "no_output"),
+        (_response(text=_json(category="sales")), "schema"),
+    ],
+)
+async def test_prompt_caused_errors_carry_their_kind(response, kind):
+    with pytest.raises(ClassifierError) as info:
+        await classify_email("anything", client=_client(FakeModels(response=response)))
+    assert info.value.kind == kind
+    assert kind in ClassifierError.PROMPT_KINDS
+
+
+async def test_api_error_kind_is_api():
+    error = errors.APIError(403, {"error": {"code": 403, "message": "denied"}})
+    with pytest.raises(ClassifierError) as info:
+        await classify_email("anything", client=_client(FakeModels(error=error)))
+    assert info.value.kind == "api"

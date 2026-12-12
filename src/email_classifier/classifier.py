@@ -22,7 +22,8 @@ def _load_api_key() -> str:
     if not api_key:
         raise ClassifierError(
             "No Gemini API key found. Set GEMINI_API_KEY in a .env file in the "
-            "project root (copy .env.example to .env) or in the environment."
+            "project root (copy .env.example to .env) or in the environment.",
+            kind="config",
         )
     return api_key
 
@@ -56,26 +57,30 @@ async def classify_email(
             config=config,
         )
     except errors.APIError as exc:
-        raise ClassifierError(f"Gemini API call failed: {exc}") from exc
+        raise ClassifierError(f"Gemini API call failed: {exc}", kind="api") from exc
     latency_ms = (time.perf_counter() - started) * 1000
 
     feedback = response.prompt_feedback
     if feedback is not None and feedback.block_reason:
         reason = feedback.block_reason_message or str(feedback.block_reason)
-        raise ClassifierError(f"Prompt was blocked: {reason}")
+        raise ClassifierError(f"Prompt was blocked: {reason}", kind="blocked")
 
     if not response.candidates:
-        raise ClassifierError("Model returned no candidates")
+        raise ClassifierError("Model returned no candidates", kind="no_output")
 
     text = response.text
     if not text:
         finish = response.candidates[0].finish_reason
-        raise ClassifierError(f"Model returned no output (finish reason: {finish})")
+        raise ClassifierError(
+            f"Model returned no output (finish reason: {finish})", kind="no_output"
+        )
 
     try:
         parsed = EmailClassification.model_validate_json(text)
     except ValidationError as exc:
-        raise ClassifierError(f"Model output did not match the schema: {exc}") from exc
+        raise ClassifierError(
+            f"Model output did not match the schema: {exc}", kind="schema"
+        ) from exc
 
     usage = response.usage_metadata
     return ClassificationResult(

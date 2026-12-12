@@ -5,9 +5,10 @@ Usage::
     .venv\\Scripts\\python.exe scripts/backfill_difficulty.py --dry-run
     .venv\\Scripts\\python.exe scripts/backfill_difficulty.py
 
-The script reads ``data/eval/dataset_v0.1.0.json``, computes one difficulty
-score per case from Gemini embeddings, and overwrites the existing
-``expected_difficulty`` field (currently 0 for every case). It also adds
+The script reads ``data/eval/dataset_v0.1.1.json`` (or ``--dataset``), computes one difficulty
+score per case from Gemini embeddings, stores it as ``raw_difficulty``, and
+writes a min-max normalized copy (0 = easiest case in the dataset, 1 = hardest)
+to ``expected_difficulty``. It also adds
 ``is_edge_case`` (true when the embedding-inferred label differs from the
 ground truth) and, for those cases, sets ``edge_case_type`` to
 ``"label_disagreement"``. It does not run the classifier under test, so the
@@ -41,6 +42,7 @@ from email_classifier.difficulty import (  # noqa: E402
     compute_difficulty,
     create_client,
     embed_texts,
+    normalize_scores,
 )
 from email_classifier.models import ClassifierError  # noqa: E402
 
@@ -93,7 +95,7 @@ def build_edge_case_notes(result: DifficultyResult) -> str:
         f"true label '{result.true_label}'. Cosine scores between embeddings: "
         f"s_top={result.s_top:.4f} (email vs inferred label), "
         f"s_lab={result.s_lab:.4f} (inferred label vs true label). "
-        f"difficulty_score={result.score:.4f}, "
+        f"raw_difficulty={result.score:.4f}, "
         f"embedding_model={EMBEDDING_MODEL}."
     )
 
@@ -119,17 +121,26 @@ def main(argv: list[str] | None = None) -> int:
         if is_edge_case:
             edge_cases.append((case, result))
         if not args.dry_run:
-            case["expected_difficulty"] = result.score
+            case["raw_difficulty"] = result.score
             case["is_edge_case"] = is_edge_case
             if is_edge_case:
                 case["edge_case_type"] = "label_disagreement"
                 case["notes"] = build_edge_case_notes(result)
 
     scores = [result.score for result in results]
+    normalized = normalize_scores(scores)
+    if not args.dry_run:
+        for case, score in zip(cases, normalized):
+            case["expected_difficulty"] = score
+
     print(f"Scored {len(results)} cases in {args.dataset}")
     print(
-        f"  min={min(scores):.4f}  mean={statistics.mean(scores):.4f}  "
+        f"  raw:        min={min(scores):.4f}  mean={statistics.mean(scores):.4f}  "
         f"max={max(scores):.4f}"
+    )
+    print(
+        f"  normalized: min={min(normalized):.4f}  "
+        f"mean={statistics.mean(normalized):.4f}  max={max(normalized):.4f}"
     )
 
     print(
