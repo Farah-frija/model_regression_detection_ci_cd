@@ -222,7 +222,7 @@ async def test_retries_stop_after_max_attempts():
 
     assert run.cases[0].attempts == 3
     assert "503" in run.cases[0].error
-    assert run.cases[0].retryable_error
+    assert run.cases[0].is_transient
     assert run.retryable_failures == ["TC-0000"]
 
 
@@ -318,7 +318,7 @@ async def test_no_second_pass_for_non_retryable_errors():
 
     assert waits == []
     assert run.cases[0].attempts == 1
-    assert not run.cases[0].retryable_error
+    assert not run.cases[0].is_transient
     assert run.retryable_failures == []
 
 
@@ -342,7 +342,6 @@ async def test_resume_finishes_failed_cases_under_the_same_run_id(tmp_path):
     assert resumed.run_id == run.run_id
     assert resumed.error_count == 0
     assert resumed.cases[1].attempts == run.cases[1].attempts + 1
-    assert len(resumed.resumed_at) == 1
     assert run.error_count == 2  # the original object is left untouched
 
     assert save_run(resumed, tmp_path) == path
@@ -628,20 +627,22 @@ async def test_manifest_holds_config_details_and_run_holds_only_the_id(tmp_path)
     saved = json.loads(path.read_text())
     assert "config" not in saved
     assert saved["config_id"] == run.config_id
-    assert "git_dirty" in saved
+    assert set(saved) == {"run_id", "config_id", "started_at", "duration_s",
+                          "git_commit", "stopped_reason", "cases"}
+    assert set(saved["cases"][0]["output"]) == {
+        "category", "summary", "latency_ms", "prompt_tokens", "completion_tokens"}
 
     manifest = load_manifest(run.config_id, tmp_path)
     assert manifest.config_id == run.config_id
     assert manifest.system_prompt == prompt.system_prompt
     assert manifest.prompt_file == "prompts/0.3.0.yaml"
-    assert manifest.prompt_file_sha256 == prompt.source_sha256
     assert manifest.dataset_file == "data/eval/dataset_v0.1.1.json"
     assert manifest.model == "gemini-3.5-flash-lite"
 
 
 def test_source_file_details_do_not_change_config_id():
     ds = _dataset()
-    moved = PROMPT.model_copy(update={"source_file": "elsewhere.yaml", "source_sha256": "x"})
+    moved = PROMPT.model_copy(update={"source_file": "elsewhere.yaml"})
     assert compute_config_id(build_fingerprint(PROMPT, ds)) == compute_config_id(
         build_fingerprint(moved, ds)
     )

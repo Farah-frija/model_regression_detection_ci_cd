@@ -74,7 +74,13 @@ from pydantic import BaseModel, PrivateAttr
 
 from .classifier import _load_api_key, classify_email
 from .dataset import ExpectedOutput, GoldenCase, GoldenDataset, load_dataset
-from .models import ClassificationResult, ClassifierError, EmailClassification, PromptConfig
+from .models import (
+    Category,
+    ClassificationResult,
+    ClassifierError,
+    EmailClassification,
+    PromptConfig,
+)
 from .prompt_loader import load_prompt
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -100,18 +106,52 @@ Sleep = Callable[[float], Awaitable[None]]
 # --------------------------------------------------------------------------
 
 
+class CaseOutput(BaseModel):
+    """What the model answered for one case, and what it cost.
+
+    Prompt version and model are not repeated here: the run's ``config_id``
+    already says which config produced every case.
+    """
+
+    category: Category
+    summary: str
+    latency_ms: float
+    prompt_tokens: int
+    completion_tokens: int
+
+    @classmethod
+    def from_result(cls, result: ClassificationResult) -> "CaseOutput":
+        return cls(
+            category=result.category,
+            summary=result.summary,
+            latency_ms=result.latency_ms,
+            prompt_tokens=result.prompt_tokens,
+            completion_tokens=result.completion_tokens,
+        )
+
+
 class CaseResult(BaseModel):
-    """Raw outcome of one case. Exactly one of ``output`` and ``error`` is set."""
+    """Raw outcome of one case. Exactly one of ``output`` and ``error`` is set.
+
+    The expected answer and difficulty are copied from the dataset so a run
+    can be scored on its own, even after the dataset file changes.
+    """
 
     case_id: str
     expected: ExpectedOutput
     expected_difficulty: float | None
     is_edge_case: bool
-    output: ClassificationResult | None = None
+    output: CaseOutput | None = None
     error: str | None = None
-    retryable_error: bool = False  # True: a later pass or resume may still succeed
-    error_kind: str | None = None  # "transient" or a ClassifierError.kind
+    # Why it failed: "transient" (rate limit, server error), "auth", "not_run",
+    # or a ClassifierError.kind such as "blocked", "schema" or "api".
+    error_kind: str | None = None
     attempts: int
+
+    @property
+    def is_transient(self) -> bool:
+        """Failed on a rate limit or server error: the second pass re-runs it."""
+        return self.error is not None and self.error_kind == "transient"
 
     @property
     def is_resumable(self) -> bool:
@@ -141,7 +181,6 @@ class ConfigManifest(ConfigFingerprint):
     config_id: str
     system_prompt: str  # the exact text sent to the model, examples included
     prompt_file: str | None  # e.g. prompts/0.3.0.yaml
-    prompt_file_sha256: str | None  # file bytes: tells if the file changed since
     dataset_file: str | None
 
 
@@ -152,12 +191,9 @@ class RunResult(BaseModel):
     config_id: str
     started_at: datetime
     duration_s: float
+    # The commit checked out when the run started: a link to the change, for
+    # people and PR comments. Never used to pick a baseline or reproduce a run.
     git_commit: str | None
-    git_branch: str | None
-    git_dirty: bool | None = None  # uncommitted changes when the run started
-    concurrency: int
-    requests_per_minute: float
-    resumed_at: list[datetime] = []
     stopped_reason: str | None = None  # set when the run stopped early
     cases: list[CaseResult]
 
@@ -168,7 +204,7 @@ class RunResult(BaseModel):
     @property
     def retryable_failures(self) -> list[str]:
         """Ids of cases that failed on transient errors: the second pass re-runs these."""
-        return [case.case_id for case in self.cases if case.error and case.retryable_error]
+        return [case.case_id for case in self.cases if case.is_transient]
 
     @property
     def success_count(self) -> int:
@@ -219,27 +255,8 @@ def build_manifest(prompt: PromptConfig, dataset: GoldenDataset) -> ConfigManife
         config_id=compute_config_id(fingerprint),
         system_prompt=prompt.system_prompt,
         prompt_file=prompt.source_file,
-        prompt_file_sha256=prompt.source_sha256,
         dataset_file=dataset.source_file,
     )
-
-
-def _git_dirty() -> bool | None:
-    """True when the working copy has uncommitted changes; None if git is unavailable.
-
-    When True, ``git_commit`` alone does not reproduce the run: the manifest's
-    saved prompt text does.
-    """
-    try:
-        completed = subprocess.run(
-            ["git", "status", "--porcelain"], cwd=REPO_ROOT,
-            capture_output=True, text=True, timeout=5,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if completed.returncode != 0:
-        return None
-    return bool(completed.stdout.strip())
 
 
 def _git(*args: str) -> str | None:
@@ -373,7 +390,6 @@ class _Executor:
                 old = previous[case.id]
                 old.output = result.output
                 old.error = result.error
-                old.retryable_error = result.retryable_error
                 old.error_kind = result.error_kind
                 old.attempts += result.attempts
                 result = old
@@ -386,7 +402,6 @@ class _Executor:
     def _mark_not_run(self, result: CaseResult) -> CaseResult:
         result.error = f"Not run: {self.stopped_reason}"
         result.error_kind = "not_run"
-        result.retryable_error = False
         return result
 
     async def _run_case(self, case: GoldenCase) -> CaseResult:
@@ -406,16 +421,15 @@ class _Executor:
                     return self._mark_not_run(result)
                 result.attempts += 1
                 try:
-                    result.output = await self.classify(
+                    answer = await self.classify(
                         case.input, prompt=self.prompt, client=self.client
                     )
+                    result.output = CaseOutput.from_result(answer)
                     result.error = None
-                    result.retryable_error = False
                     result.error_kind = None
                     return result
                 except ClassifierError as exc:
                     result.error = str(exc)
-                    result.retryable_error = is_retryable(exc)
                     if is_auth_error(exc):
                         result.error_kind = "auth"
                         self.stopped_reason = (
@@ -423,10 +437,8 @@ class _Executor:
                             "then resume the run."
                         )
                         return result
-                    result.error_kind = (
-                        "transient" if result.retryable_error else exc.kind
-                    )
-                    if not result.retryable_error or attempt == self.max_attempts:
+                    result.error_kind = "transient" if is_retryable(exc) else exc.kind
+                    if not result.is_transient or attempt == self.max_attempts:
                         return result
             # Back off outside the semaphore so other cases keep moving.
             await self.sleep(self.base_delay_s * 2 ** (attempt - 1))
@@ -443,7 +455,7 @@ class _Executor:
         """
         by_id = {case.id: case for case in dataset.cases}
         if transient_only:
-            failed = [r for r in results if r.error and r.retryable_error]
+            failed = [r for r in results if r.is_transient]
         else:
             failed = [r for r in results if r.is_resumable]
         if not failed:
@@ -495,10 +507,6 @@ async def run_eval(
         started_at=started_at,
         duration_s=0.0,
         git_commit=_git("rev-parse", "HEAD"),
-        git_branch=_git("rev-parse", "--abbrev-ref", "HEAD"),
-        git_dirty=_git_dirty(),
-        concurrency=concurrency,
-        requests_per_minute=requests_per_minute,
         cases=[],
     )
     run._manifest = manifest
@@ -510,7 +518,7 @@ async def run_eval(
     if (
         cooldown_s > 0
         and not executor.stopped_reason
-        and any(r.error and r.retryable_error for r in results)
+        and any(r.is_transient for r in results)
     ):
         await sleep(cooldown_s)
         await executor.recover(results, dataset, transient_only=True)
@@ -573,7 +581,6 @@ async def resume_run(
     started = time.perf_counter()
     await executor.recover(updated.cases, dataset, transient_only=False)
     updated.duration_s = round(updated.duration_s + time.perf_counter() - started, 3)
-    updated.resumed_at.append(datetime.now(timezone.utc))
     updated.stopped_reason = executor.stopped_reason
     return updated
 
@@ -675,8 +682,6 @@ def _index_entry(run: RunResult, runs_dir: Path, run_path: Path, status: str) ->
         "dataset_version": manifest.dataset_version,
         "started_at": run.started_at.isoformat(),
         "git_commit": run.git_commit,
-        "git_branch": run.git_branch,
-        "git_dirty": run.git_dirty,
         "cases": len(run.cases) if complete else None,
         "errors": run.error_count if complete else None,
         "path": run_path.relative_to(runs_dir).as_posix(),
