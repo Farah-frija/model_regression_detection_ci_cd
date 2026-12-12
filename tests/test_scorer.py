@@ -3,9 +3,10 @@ from datetime import datetime, timezone
 import pytest
 from google.genai import errors
 
-from email_classifier import ClassificationResult, ClassifierError, PromptConfig
+from email_classifier import ClassifierError, PromptConfig
 from email_classifier.dataset import ExpectedOutput, GoldenDataset
 from email_classifier.runner import (
+    CaseOutput,
     CaseResult,
     RateLimiter,
     RunResult,
@@ -38,9 +39,9 @@ def _dataset(n=2):
 
 
 def _output(category, latency=100.0, prompt_tokens=200, completion_tokens=20):
-    return ClassificationResult(
-        prompt_version="1.0.0", model="m", category=category, summary="s",
-        latency_ms=latency, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+    return CaseOutput(
+        category=category, summary="s", latency_ms=latency,
+        prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
     )
 
 
@@ -53,7 +54,6 @@ def _case(i, expected, predicted=None, error_kind=None, difficulty=0.1, **out):
         output=_output(predicted, **out) if predicted else None,
         error=None if predicted else f"failed: {error_kind}",
         error_kind=None if predicted else error_kind,
-        retryable_error=error_kind == "transient",
         attempts=1,
     )
 
@@ -61,8 +61,7 @@ def _case(i, expected, predicted=None, error_kind=None, difficulty=0.1, **out):
 def _run(cases):
     return RunResult(
         run_id="r1", config_id="c" * 64,
-        started_at=datetime.now(timezone.utc), duration_s=1.0, git_commit=None,
-        git_branch=None, concurrency=1, requests_per_minute=12, cases=cases,
+        started_at=datetime.now(timezone.utc), duration_s=1.0, git_commit=None, cases=cases,
     )
 
 

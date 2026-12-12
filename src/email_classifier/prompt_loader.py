@@ -1,4 +1,3 @@
-import hashlib
 import os
 from datetime import datetime
 from pathlib import Path
@@ -39,8 +38,9 @@ def load_prompt(path: str | Path | None = None) -> PromptConfig:
             Path(__file__).resolve().parents[2] / "prompts" / f"{prompt_version}.yaml"
         )
 
-    raw = prompt_path.read_bytes()
-    prompt_file = PromptFile.model_validate(yaml.safe_load(raw.decode("utf-8")))
+    prompt_file = PromptFile.model_validate(
+        yaml.safe_load(prompt_path.read_text(encoding="utf-8"))
+    )
     if path is None and prompt_file.version != prompt_version:
         raise ValueError(
             f"Prompt file {prompt_path} declares version {prompt_file.version!r}, "
@@ -59,7 +59,6 @@ def load_prompt(path: str | Path | None = None) -> PromptConfig:
     config_data = prompt_file.model_dump(exclude={"examples"})
     config_data["system_prompt"] = system_prompt
     config_data["source_file"] = _display_path(prompt_path)
-    config_data["source_sha256"] = hashlib.sha256(raw).hexdigest()
     return PromptConfig.model_validate(config_data)
 
 def _display_path(path: Path) -> str:

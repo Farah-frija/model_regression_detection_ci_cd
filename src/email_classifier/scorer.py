@@ -31,9 +31,6 @@ from .runner import (
     load_saved_run,
 )
 
-# Informational: records which rules produced a saved scores file.
-SCORER_VERSION = "1"
-
 # Cases at or above this difficulty count as hard. With the current dataset
 # this splits the 18 edge cases from the 42 others.
 HARD_DIFFICULTY = 0.5
@@ -93,7 +90,6 @@ class ScoredRun(BaseModel):
 
     run_id: str
     config_id: str
-    scorer_version: str
     scored_at: datetime
     cases: list[ScoredCase]
     metrics: RunMetrics
@@ -219,7 +215,6 @@ def score_run(run: RunResult) -> ScoredRun:
     return ScoredRun(
         run_id=run.run_id,
         config_id=run.config_id,
-        scorer_version=SCORER_VERSION,
         scored_at=datetime.now(timezone.utc),
         cases=cases,
         metrics=compute_metrics(cases),

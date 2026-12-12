@@ -24,8 +24,7 @@ pyproject.toml                     dependencies and pytest config
 .env.example                       template for the .env file with the API key
 prompts/                           versioned prompt YAML files (0.1.0-0.6.0)
 data/eval/
-    dataset_v0.1.0.json            golden eval dataset baseline (50 cases)
-    dataset_v0.1.1.json            60 cases with difficulty and edge-case fields
+    dataset_v0.1.1.json            golden dataset: 60 labelled cases
 scripts/
     backfill_difficulty.py         computes embedding-based difficulty scores
 src/email_classifier/
@@ -231,18 +230,21 @@ runs/                                         git-ignored
 ```
 
 - **manifest.json** is the only place config details live: the exact system
-  prompt sent, prompt and dataset file paths, the prompt file's hash, model,
-  temperature and every hash behind `config_id`. Run and scores files hold
+  prompt sent, prompt and dataset file paths, model, temperature and every
+  hash behind `config_id`. Run and scores files hold
   only `config_id`. If a prompt file is later edited or deleted, the manifest
   still shows what ran.
-- **index.jsonl** lists every run across configs with its `status`
-  (`incomplete` or `complete`), labels, git details and file path. It is what
-  `--resume` uses to find a run, and what the comparison, trend chart and
-  drift check will read.
-- **Git details** (`git_commit`, `git_branch`, `git_dirty`) are labels saved
-  at run time, never looked up in git later, so rewritten history cannot
-  change a verdict. The baseline will be the latest complete, clean run on
-  `main`. `git_dirty: true` means the commit alone does not reproduce the run.
+- **index.jsonl** lists every run on this machine, across configs, with its
+  `status` (`incomplete` or `complete`), labels, commit and file path. It is
+  how `--resume` and the scorer find a run by id. It is local working data,
+  not the accepted history (see Baseline rules).
+- **A run file** holds `run_id`, `config_id`, `started_at`, `duration_s`,
+  `git_commit`, `stopped_reason` and one entry per case: expected answer and
+  difficulty (copied so the run can be scored on its own), the model's
+  output (category, summary, latency, tokens) or the error and its kind, and
+  the number of attempts. `git_commit` is only a link to the change for
+  people and PR comments; nothing relies on git history, which can be
+  rewritten.
 - A warning appears when two config folders share version labels but not
   content: a prompt or dataset was edited without bumping its version.
 
@@ -284,13 +286,44 @@ scores. `<run_id>.scores.json` exists for people and reports to read.
 First complete run of prompt 0.3.0 (2026-12-12): 45/60 = 75.0%, coverage 100%.
 10 of the 15 errors were predicted as `technical`, pulling in account and
 general emails; `general` is the weakest category at 5/12. Hard cases score
-55.6% against 83.3% for easy ones. The run was made with uncommitted changes
-(`git_dirty: true`), so it cannot serve as a baseline.
+55.6% against 83.3% for easy ones.
+
+### Baseline rules
+
+The spec says to compare every run against "the previous run", and adds a
+slow-drift check that fires "even though no single run triggered an alert".
+Both only make sense with a baseline that moves forward with each accepted
+change: if every PR were compared to one fixed run, small drops would add up
+and trip the per-run threshold, and drift detection would be pointless.
+
+- **Accepted history** (`baselines/history.jsonl`, committed): one line per
+  accepted run, appended when its PR merges into `main`. Each line keeps the
+  run's `config_id`, verdict and accuracy, which the trend chart and the
+  7-run drift average read. It is the only source of truth for what is live:
+  no pointer file, no git branch lookups.
+- **Candidate**: the run of the PR's config. The config is everything hashed
+  into `config_id` (prompt, model, temperature, schema, dataset), not only
+  the prompt text.
+- **Baseline**: the newest accepted run whose `config_id` differs from the
+  candidate's. Earlier runs of the candidate's own config are skipped.
+- A baseline is **what is live, not the best run**. A PR is asked "does this
+  make production worse than it is today?". A run with warnings that was
+  merged becomes the baseline; accepted warnings piling up are what the
+  drift check catches. A critical run is blocked and never enters the
+  history, unless an admin merges it anyway, in which case its verdict is
+  recorded.
+- **Edge cases**: a PR that leaves `config_id` unchanged has nothing to
+  evaluate and passes. If the candidate's dataset differs from the
+  baseline's, the runs are not compared: the baseline config is re-run on the
+  new dataset first. With no accepted run yet, the candidate starts the
+  history.
+- **One config per PR**: the candidate is found from the prompt file the PR
+  changes, so a PR touching two prompt files fails with a clear message.
 
 ### Next in Phase 3
 
-- **Comparison**: diff a run against the baseline on the cases both runs
-  answered. Report accuracy deltas overall and per category, cases that
+- **Comparison**: diff a run against the baseline (see Baseline rules) on the
+  cases both runs answered. Report accuracy deltas overall and per category, cases that
   flipped pass to fail (regressions) and fail to pass (improvements).
 - **Thresholds**, configurable in `config/thresholds.yaml` with environment
   overrides. Agreed: warn above a 3-point accuracy drop, critical above 8,

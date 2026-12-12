@@ -16,7 +16,6 @@ class PromptConfig(BaseModel):
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     # Where it was loaded from, for the run manifest. Never part of config_id.
     source_file: str | None = None
-    source_sha256: str | None = None
 
 
 class EmailClassification(BaseModel):
