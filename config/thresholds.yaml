@@ -1,0 +1,23 @@
+# Regression thresholds used by `python -m email_classifier.compare`.
+# Each value can be overridden by an environment variable named
+# EVAL_<SECTION>_<KEY>, for example EVAL_ACCURACY_CRITICAL_POINTS=10.
+# Accuracy deltas are in percentage points; latency and tokens in percent.
+
+coverage:
+  min_shared: 0.95          # share of cases answered in both runs; below: inconclusive
+
+accuracy:                   # overall
+  warn_points: 3            # drop strictly above this: warn
+  critical_points: 8        # drop strictly above this: critical, blocks merge
+
+per_category_accuracy:      # same, per expected category
+  warn_points: 3
+  critical_points: 8
+  min_cases_warn: 2         # also needs at least this many net regressed cases
+  min_cases_critical: 3     # one case is worth up to 8.3 points in a 12-case category
+
+latency_p95:
+  warn_percent: 25          # warn only: free-tier latency is noisy
+
+tokens_mean:
+  warn_percent: 15          # warn only

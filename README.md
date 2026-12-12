@@ -12,7 +12,7 @@ It uses the **Gemini API** (`google-genai`) with `gemini-3.5-flash-lite`.
 |-------|-------|--------|
 | 1 | Classify one email with Gemini and return a typed result | Done |
 | 2 | Load prompts from versioned YAML files | Done |
-| 3 | Evaluation engine: run the golden dataset, score it, compare runs | Runner and scorer done; comparison and thresholds next |
+| 3 | Evaluation engine: run the golden dataset, score it, compare runs | Done |
 | 4 | Alerting and reporting: HTML diff report, Slack alert, slow-drift check | Planned |
 | 5 | CI/CD: GitHub Action on PRs touching `prompts/`, Docker image | Planned |
 | 6 | Portfolio polish: walkthrough and write-up | Planned |
@@ -36,6 +36,11 @@ src/email_classifier/
     difficulty.py                  embedding-based difficulty scoring
     runner.py                      Phase 3: runs the dataset, saves raw outputs
     scorer.py                      Phase 3: per-case status and run metrics
+    compare.py                     Phase 3: candidate vs baseline, verdict
+    history.py                     Phase 3: accepted history, accept command
+    thresholds.py                  Phase 3: loads config/thresholds.yaml
+config/thresholds.yaml             regression thresholds (env overridable)
+baselines/                         accepted history and runs (committed)
     __main__.py                    single-email command line
 tests/                             offline tests, no API key needed
 runs/                              eval outputs (git-ignored, created on first run)
@@ -138,7 +143,7 @@ prompt YAML + golden dataset
    scorer ──────────► scores + scorecard    (local, free, instant)
         │
         ▼
-   comparison ──────► verdict vs baseline   (next step)
+   comparison ──────► verdict vs baseline   (local, free)
 ```
 
 ### Running an evaluation
@@ -166,6 +171,10 @@ A 60-case run takes about 6 minutes on the free tier and ends with a scorecard:
 | New run | `python -m email_classifier.runner --prompt prompts/<v>.yaml` |
 | Finish an interrupted or failed run | add `--resume <run_id>` (same `--prompt`) |
 | Re-score a saved run | `python -m email_classifier.scorer <run_id>` |
+| Compare with the live baseline | `python -m email_classifier.compare <run_id>` |
+| Compare with a chosen run | add `--baseline <run_id>` |
+| Make a run the live baseline | `python -m email_classifier.history accept <run_id>` |
+| Show the accepted history | `python -m email_classifier.history list` |
 | Paid key, go faster | `--concurrency 5 --rpm 60` |
 | Skip the 60s second pass | `--cooldown 0` |
 
@@ -318,22 +327,90 @@ and trip the per-run threshold, and drift detection would be pointless.
   new dataset first. With no accepted run yet, the candidate starts the
   history.
 - **One config per PR**: the candidate is found from the prompt file the PR
-  changes, so a PR touching two prompt files fails with a clear message.
+  changes, so a PR touching two prompt files fails with a clear message
+  (enforced by the CI workflow in Phase 5).
 
-### Next in Phase 3
+### Accepting a run
 
-- **Comparison**: diff a run against the baseline (see Baseline rules) on the
-  cases both runs answered. Report accuracy deltas overall and per category, cases that
-  flipped pass to fail (regressions) and fail to pass (improvements).
-- **Thresholds**, configurable in `config/thresholds.yaml` with environment
-  overrides. Agreed: warn above a 3-point accuracy drop, critical above 8,
-  inconclusive below 95% shared coverage. Proposed, not yet confirmed:
-  - Per-category checks need at least 2 net regressed cases to warn and 3 to
-    be critical. A single case is worth up to 8.3 points in a 12-case category.
-  - Latency p95 warns above +25% and never blocks. The free tier is noisy.
-  - Mean tokens warn above +15%.
-- **Noise measurement**: run the same config twice and count flipped cases,
-  to check the 3-point threshold sits above the noise.
+`python -m email_classifier.history accept <run_id>` makes a finished run the
+live baseline. CI will call it when a PR merges; until then it is run by hand.
+It first compares the run with the one that is live:
+
+| Situation | Result |
+|-----------|--------|
+| No accepted run yet | Accepted with verdict `first` |
+| Pass or warn | Accepted |
+| Critical or inconclusive | Refused; `--force` records an admin override (`forced: true`) |
+| Same config as the live one | Refused: nothing new |
+| New dataset, same prompt/model/temperature as live | Accepted with verdict `new_dataset`: the bar moves |
+| New dataset and a new config at once | Refused: re-run the live config on the new dataset first |
+
+Accepting copies the run and its manifest into `baselines/` and appends a line
+to `baselines/history.jsonl` (`run_id`, `config_id`, `prompt_version`,
+`accepted_at`, `verdict`, `forced`, `accuracy`, `coverage`, `git_commit`).
+`baselines/` is committed: CI machines start empty, and the comparison needs
+the baseline's per-case results to list flipped cases.
+
+### Comparison and verdict
+
+`python -m email_classifier.compare <run_id>` re-scores the candidate and its
+baseline with the current rules, keeps only the cases both runs answered, and
+gives a verdict. The result is saved to
+`runs/comparisons/<baseline>__vs__<candidate>.json`.
+
+```
+WARN: 0.4.0 (gemini-3.5-flash-lite) vs baseline 0.3.0 (gemini-3.5-flash-lite)
+  shared cases         60/60 = 100.0%
+  accuracy              75.0% ->  71.7%   -3.3 pts (-2 cases)  <- WARN
+  accuracy.billing      93.8% ->  93.8%   0.0 pts (+0 cases)
+  ...
+  latency_p95          994.57 -> 1012.3   +1.8%
+  tokens_mean          322.3 -> 335.1   +4.0%
+  regressions          2
+    TC-0014 expected billing: billing -> account
+  improvements         0
+```
+
+(Illustrative output.)
+
+| Check | Warn | Critical |
+|-------|------|----------|
+| Shared coverage | below 95%: **inconclusive** | |
+| Accuracy, overall | drop over 3 points | drop over 8 points |
+| Accuracy, per expected category | over 3 points and at least 2 net regressed cases | over 8 points and at least 3 cases |
+| Latency p95 | rise over 25% | never |
+| Mean tokens per case | rise over 15% | never |
+
+The verdict is the worst check; inconclusive overrides the rest. Regressions
+(pass to fail) and improvements (fail to pass) are listed case by case, with
+the old and new predicted category. A prompt failure counts as a fail.
+
+Why the per-category minimum: categories hold 12 to 17 cases, so a single
+flipped email moves a category by 5.9 to 8.3 points. Without a minimum number
+of regressed cases, one noisy case would block a merge. This is the "simple
+threshold system" the spec asks for in place of a statistical test.
+
+| Exit code | Verdict | In CI |
+|-----------|---------|-------|
+| 0 | `pass`, `warn`, `unchanged` (config already live), `first` (no history yet) | merge allowed |
+| 1 | `critical` | blocks the merge |
+| 2 | `inconclusive`, or the candidate run is incomplete | not judged yet: the run is kept; resume it and compare again, which replaces the comparison file |
+
+Two runs with different datasets are never compared (see Accepting a run).
+
+### Adjusting thresholds
+
+Edit `config/thresholds.yaml`; the change is reviewed like code. For one run,
+override any value with `EVAL_<SECTION>_<KEY>`, for example
+`EVAL_ACCURACY_CRITICAL_POINTS=10` or `EVAL_COVERAGE_MIN_SHARED=0.9`. Every
+comparison file stores the thresholds it used, so an old verdict can always be
+explained.
+
+### Still to measure
+
+- **Noise**: run the same config twice and compare the runs with
+  `--baseline`. The number of flipped cases shows whether the 3-point warning
+  sits above run-to-run noise.
 
 ## Testing
 
@@ -345,6 +422,9 @@ All tests run offline with fake clients; none call the live Gemini API. They
 cover the classifier and its error kinds, prompt and dataset loading, the
 runner (ordering, concurrency limit, rate limiter timing, retries, second
 pass, rejected-key stop, resume, crash recovery from the partial file,
-manifest contents, config_id stability) and the scorer (statuses, the worked
+manifest contents, config_id stability), the scorer (statuses, the worked
 coverage and accuracy example, per-category and hard/easy splits, confusion
-matrix, percentiles, tokens).
+matrix, percentiles, tokens), the comparison (warn and critical boundaries,
+per-category minimums, a category drop hidden in the overall number, shared
+coverage, dataset mismatch, exit codes) and the accepted history (first run,
+baseline choice, refusals, forced override, new dataset).
