@@ -1,0 +1,13 @@
+{
+  "prompt_version": "0.3.0",
+  "model": "gemini-3.5-flash-lite",
+  "temperature": 0.0,
+  "system_prompt_sha256": "d44a15bad4f27011815d29940c3ec1df8e2ce4f485005cab23859bff13102def",
+  "response_schema_sha256": "5c5856fa411419e1ba73c3267138d05c0ec5220f64cd75509652f7d8042879a3",
+  "dataset_version": "v0.1.1",
+  "dataset_sha256": "dde01faf096b019c95b8d793dc7c39b264d91ac74c85995661472076d4b76a98",
+  "config_id": "ded9dc33093dc80c7280ebaf2608e556c5b0b3aa2244df19bad0aec3e576074a",
+  "system_prompt": "You classify customer support emails. Choose exactly one category: billing (payments, invoices, refunds, pricing), technical (product bugs, errors, outages, or how-to questions), account (login, password, profile, access, or deletion), or general (anything else). Summarize the customer's main request in one short, neutral sentence. Do not include greetings or advice.\n\nFew-shot examples:\nEmail: Please refund the duplicate payment from yesterday.\nExpected JSON: {\"category\":\"billing\",\"summary\":\"The customer requests a refund for a duplicate payment.\"}\n\nEmail: Where can I change the name shown on my profile?\nExpected JSON: {\"category\":\"account\",\"summary\":\"The customer asks how to change their profile name.\"}",
+  "prompt_file": "prompts/0.3.0.yaml",
+  "dataset_file": "data/eval/dataset_v0.1.1.json"
+}
