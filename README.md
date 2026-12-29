@@ -13,7 +13,7 @@ It uses the **Gemini API** (`google-genai`) with `gemini-3.5-flash-lite`.
 | 1 | Classify one email with Gemini and return a typed result | Done |
 | 2 | Load prompts from versioned YAML files | Done |
 | 3 | Evaluation engine: run the golden dataset, score it, compare runs | Done |
-| 4 | Alerting and reporting: HTML diff report, Slack alert, slow-drift check | Planned |
+| 4 | Request audit trail and cost dashboard | Done |
 | 5 | CI/CD: GitHub Action on PRs touching `prompts/`, Docker image | Planned |
 | 6 | Portfolio polish: walkthrough and write-up | Planned |
 
@@ -38,8 +38,11 @@ src/email_classifier/
     scorer.py                      Phase 3: per-case status and run metrics
     compare.py                     Phase 3: candidate vs baseline, verdict
     history.py                     Phase 3: accepted history, accept command
+    audit.py                       Phase 4: SQLite request-attempt audit trail
+    dashboard.py                   Phase 4: cost, model, quality and escalation dashboard
     thresholds.py                  Phase 3: loads config/thresholds.yaml
 config/thresholds.yaml             regression thresholds (env overridable)
+config/model_pricing.yaml          editable per-million-token USD rate estimates
 baselines/                         accepted history and runs (committed)
     __main__.py                    single-email command line
 tests/                             offline tests, no API key needed
@@ -412,6 +415,42 @@ explained.
   `--baseline`. The number of flipped cases shows whether the 3-point warning
   sits above run-to-run noise.
 
+## Phase 4: request logging and cost dashboard
+
+The evaluation runner writes one row to `runs/requests.sqlite3` for every
+actual model attempt, including retries and resumed requests. The audit row
+contains a UTC timestamp, SHA-256 hash of the system prompt (not the prompt
+text), case difficulty tier, configured model, estimated cost when token usage
+is available, latency, verifier score, and escalation flag. Inputs and model
+responses are not copied to the audit database.
+
+Generate and open the self-contained HTML dashboard:
+
+```powershell
+.venv\Scripts\python.exe -m email_classifier.dashboard --open
+```
+
+It reports per-day and per-week spend against the GPT-4o equivalent, estimated
+dollar and percentage savings, model distribution, verifier quality
+distribution, and escalation rate over time. Use `--db` and `--output` to
+choose other paths. The evaluator's current complexity labels use the dataset's
+`expected_difficulty` (`easy` below 0.5, `hard` otherwise), and its verifier
+score is category match (`1.0` correct, `0.0` incorrect); non-prompt failures
+are unscored.
+
+This project currently uses the model configured in each prompt and does not
+implement multi-model routing or escalation, so the model chart shows that
+configured model and the observed escalation rate is zero. The schema records
+the fields for future router integration; it does not invent routing behavior.
+
+Token prices in `config/model_pricing.yaml` are estimates, not provider billing
+records. The GPT-4o comparison uses the configured standard list rates; verify
+and edit rates for the actual model and account tier before relying on savings.
+Rows without token usage or an exact configured model price have unknown cost
+and are excluded from comparable savings calculations. Failed provider calls
+may still have unreported charges. Override the database with
+`--audit-db <path>` on the runner command.
+
 ## Testing
 
 ```powershell
@@ -426,5 +465,6 @@ manifest contents, config_id stability), the scorer (statuses, the worked
 coverage and accuracy example, per-category and hard/easy splits, confusion
 matrix, percentiles, tokens), the comparison (warn and critical boundaries,
 per-category minimums, a category drop hidden in the overall number, shared
-coverage, dataset mismatch, exit codes) and the accepted history (first run,
-baseline choice, refusals, forced override, new dataset).
+coverage, dataset mismatch, exit codes), the accepted history (first run,
+baseline choice, refusals, forced override, new dataset), and Phase 4 audit
+logging and dashboard aggregation.

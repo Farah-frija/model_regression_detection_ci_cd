@@ -73,6 +73,7 @@ from google.genai import errors
 from pydantic import BaseModel, PrivateAttr
 
 from .classifier import _load_api_key, classify_email
+from .audit import AuditStore
 from .dataset import ExpectedOutput, GoldenCase, GoldenDataset, load_dataset
 from .models import (
     Category,
@@ -374,6 +375,9 @@ class _Executor:
         self.stopped_reason: str | None = None
         # Called with each case the moment it finishes: the journal writes it.
         self.on_case_done: Callable[[CaseResult], None] | None = None
+        self.on_request_started: Callable[..., int] | None = None
+        self.on_request_done: Callable[..., None] | None = None
+        self.on_case_scored: Callable[[CaseResult], None] | None = None
 
     async def run(
         self,
@@ -385,7 +389,9 @@ class _Executor:
         disk is always the full state of the case."""
 
         async def one(case: GoldenCase) -> CaseResult:
-            result = await self._run_case(case)
+            prior_attempts = previous[case.id].attempts if previous is not None else 0
+            result = await self._run_case(case, prior_attempts=prior_attempts)
+            new_attempts = result.attempts
             if previous is not None:
                 old = previous[case.id]
                 old.output = result.output
@@ -393,6 +399,8 @@ class _Executor:
                 old.error_kind = result.error_kind
                 old.attempts += result.attempts
                 result = old
+            if new_attempts and self.on_case_scored is not None:
+                self.on_case_scored(result)
             if self.on_case_done is not None:
                 self.on_case_done(result)
             return result
@@ -404,7 +412,7 @@ class _Executor:
         result.error_kind = "not_run"
         return result
 
-    async def _run_case(self, case: GoldenCase) -> CaseResult:
+    async def _run_case(self, case: GoldenCase, prior_attempts: int = 0) -> CaseResult:
         result = CaseResult(
             case_id=case.id,
             expected=case.expected_output,
@@ -420,6 +428,18 @@ class _Executor:
                 if self.stopped_reason:
                     return self._mark_not_run(result)
                 result.attempts += 1
+                request_started_at = datetime.now(timezone.utc)
+                request_started = time.perf_counter()
+                request_id = (
+                    self.on_request_started(
+                        case=case,
+                        attempt_number=prior_attempts + result.attempts,
+                        timestamp=request_started_at,
+                    )
+                    if self.on_request_started is not None
+                    else None
+                )
+                answer: ClassificationResult | None = None
                 try:
                     answer = await self.classify(
                         case.input, prompt=self.prompt, client=self.client
@@ -427,7 +447,6 @@ class _Executor:
                     result.output = CaseOutput.from_result(answer)
                     result.error = None
                     result.error_kind = None
-                    return result
                 except ClassifierError as exc:
                     result.error = str(exc)
                     if is_auth_error(exc):
@@ -438,8 +457,23 @@ class _Executor:
                         )
                         return result
                     result.error_kind = "transient" if is_retryable(exc) else exc.kind
-                    if not result.is_transient or attempt == self.max_attempts:
-                        return result
+                finally:
+                    if self.on_request_done is not None:
+                        self.on_request_done(
+                            request_id=request_id,
+                            latency_ms=(
+                                answer.latency_ms if answer is not None
+                                else (time.perf_counter() - request_started) * 1000
+                            ),
+                            answer=answer,
+                            outcome="success" if answer is not None else (result.error_kind or "unknown"),
+                        )
+                if answer is not None:
+                    return result
+                if result.error_kind == "auth":
+                    return result
+                if not result.is_transient or attempt == self.max_attempts:
+                    return result
             # Back off outside the semaphore so other cases keep moving.
             await self.sleep(self.base_delay_s * 2 ** (attempt - 1))
         return result
@@ -466,6 +500,58 @@ class _Executor:
         )
 
 
+def _attach_audit(executor: _Executor, store: AuditStore, run: RunResult, prompt: PromptConfig) -> None:
+    prompt_hash = _sha256(prompt.system_prompt)
+
+    def start_request(*, case: GoldenCase, attempt_number: int, timestamp: datetime) -> int:
+        return store.start_request(
+            timestamp=timestamp,
+            run_id=run.run_id,
+            case_id=case.id,
+            attempt_number=attempt_number,
+            prompt_hash=prompt_hash,
+            complexity_tier=(
+                "unknown" if case.expected_difficulty is None
+                else "hard" if case.expected_difficulty >= 0.5
+                else "easy"
+            ),
+            routed_model=prompt.model,
+        )
+
+    def finish_request(
+        *,
+        request_id: int | None,
+        answer: ClassificationResult | None,
+        latency_ms: float,
+        outcome: str,
+    ) -> None:
+        if request_id is None:
+            return
+        store.finish_request(
+            request_id,
+            routed_model=prompt.model,
+            prompt_tokens=answer.prompt_tokens if answer is not None else None,
+            completion_tokens=answer.completion_tokens if answer is not None else None,
+            latency_ms=latency_ms,
+            outcome=outcome,
+        )
+
+    def record_quality(case_result: CaseResult) -> None:
+        if case_result.output is not None:
+            quality: float | None = float(
+                case_result.output.category == case_result.expected.category
+            )
+        elif case_result.error_kind in ClassifierError.PROMPT_KINDS:
+            quality = 0.0
+        else:
+            quality = None
+        store.record_quality(run.run_id, case_result.case_id, quality)
+
+    executor.on_request_started = start_request
+    executor.on_request_done = finish_request
+    executor.on_case_scored = record_quality
+
+
 async def run_eval(
     prompt: PromptConfig,
     dataset: GoldenDataset,
@@ -481,6 +567,7 @@ async def run_eval(
     sleep: Sleep = asyncio.sleep,
     journal_dir: str | Path | None = None,
     run_id: str | None = None,
+    audit_db: str | Path | None = None,
 ) -> RunResult:
     """Classify every case in ``dataset`` with ``prompt`` and return raw outputs.
 
@@ -510,6 +597,9 @@ async def run_eval(
         cases=[],
     )
     run._manifest = manifest
+    audit_store = AuditStore(audit_db) if audit_db is not None else None
+    if audit_store is not None:
+        _attach_audit(executor, audit_store, run, prompt)
     if journal_dir is not None:
         executor.on_case_done = RunJournal.start(run, journal_dir).append
 
@@ -548,6 +638,7 @@ async def resume_run(
     limiter: RateLimiter | None = None,
     sleep: Sleep = asyncio.sleep,
     journal_dir: str | Path | None = None,
+    audit_db: str | Path | None = None,
 ) -> RunResult:
     """Re-run every failure of a saved run that is not the prompt's fault.
 
@@ -577,6 +668,8 @@ async def resume_run(
 
     if journal_dir is not None:
         executor.on_case_done = RunJournal.start(updated, journal_dir).append
+    if audit_db is not None:
+        _attach_audit(executor, AuditStore(audit_db), updated, prompt)
 
     started = time.perf_counter()
     await executor.recover(updated.cases, dataset, transient_only=False)
@@ -857,6 +950,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--prompt", type=Path, required=True, help="Prompt YAML file.")
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     parser.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR)
+    parser.add_argument(
+        "--audit-db", type=Path,
+        help="SQLite request audit database (default: <runs-dir>/requests.sqlite3).",
+    )
     parser.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
     parser.add_argument("--rpm", type=float, default=DEFAULT_REQUESTS_PER_MINUTE,
                         help="Max requests per minute.")
@@ -865,6 +962,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--resume", metavar="RUN_ID",
                         help="Re-run the failed cases of a saved run instead of starting a new one.")
     args = parser.parse_args(argv)
+    audit_db = args.audit_db or args.runs_dir / "requests.sqlite3"
 
     run_id: str | None = None
     try:
@@ -877,7 +975,8 @@ def main(argv: list[str] | None = None) -> int:
                   f"{len(previous.resumable_failures)} cases to re-run...")
             run = asyncio.run(
                 resume_run(previous, prompt, dataset, concurrency=args.concurrency,
-                           requests_per_minute=args.rpm, journal_dir=args.runs_dir)
+                           requests_per_minute=args.rpm, journal_dir=args.runs_dir,
+                           audit_db=audit_db)
             )
         else:
             run_id = new_run_id(compute_config_id(build_fingerprint(prompt, dataset)))
@@ -888,7 +987,8 @@ def main(argv: list[str] | None = None) -> int:
             run = asyncio.run(
                 run_eval(prompt, dataset, concurrency=args.concurrency,
                          requests_per_minute=args.rpm, cooldown_s=args.cooldown,
-                         journal_dir=args.runs_dir, run_id=run_id)
+                         journal_dir=args.runs_dir, run_id=run_id,
+                         audit_db=audit_db)
             )
             if run.stopped_reason and run.success_count == 0:
                 # Nothing usable: keep it out of the run history entirely.
