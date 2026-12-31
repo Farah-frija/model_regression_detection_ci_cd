@@ -427,7 +427,11 @@ responses are not copied to the audit database.
 Generate and open the self-contained HTML dashboard:
 
 ```powershell
+#to change the db where to store the run 
+.venv\Scripts\python.exe -m email_classifier.runner --prompt prompts\0.6.0.yaml --audit-db data\my-audit.sqlite3
 .venv\Scripts\python.exe -m email_classifier.dashboard --open
+#if db i stored in file
+.venv\Scripts\python.exe -m email_classifier.dashboard --db runs\requests.sqlite3 --output runs\dashboard.html --open
 ```
 
 It reports per-day and per-week spend against the GPT-4o equivalent, estimated
